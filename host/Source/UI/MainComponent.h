@@ -4,6 +4,7 @@
 #include "../Streaming/RTPServer.h"
 #include "../Streaming/WebSocketServer.h"
 #include "../Discovery/BonjourAdvertiser.h"
+#include "MixerPanel.h"
 
 class MainComponent : public juce::Component,
                       private juce::Timer
@@ -17,26 +18,28 @@ public:
 
 private:
     // ── Engine ────────────────────────────────────────────────────────────────
-    AudioEngine      audioEngine;
-    RTPServer        rtpServer;
-    WebSocketServer  wsServer;
+    AudioEngine       audioEngine;
+    RTPServer         rtpServer;
+    WebSocketServer   wsServer;
     BonjourAdvertiser bonjour;
 
-    // ── UI ────────────────────────────────────────────────────────────────────
+    // ── Top bar ───────────────────────────────────────────────────────────────
     juce::Label       titleLabel;
-    juce::TextButton  startButton  { "Start Server" };
-    juce::TextButton  stopButton   { "Stop Server" };
-    juce::TextButton  scanButton   { "Scan Plugins" };
-    juce::Label       statusLabel;
-    juce::TextEditor  logBox;
-
     juce::ComboBox    deviceSelector;
-    juce::Label       deviceLabel  { {}, "Audio Device:" };
+    juce::Label       deviceLabel   { {}, "Device:" };
+    juce::TextButton  startButton   { "Start" };
+    juce::TextButton  stopButton    { "Stop" };
+    juce::TextButton  scanButton    { "Scan Plugins" };
+    juce::Label       statusLabel;
 
-    // Clients list
-    juce::Label         clientsLabel { {}, "Connected clients:" };
-    juce::ListBox       clientsBox;
-    juce::StringArray   clientRows;
+    // ── Mixer panel (main area) ───────────────────────────────────────────────
+    MixerPanel        mixerPanel;
+
+    // ── Bottom bar ────────────────────────────────────────────────────────────
+    juce::TextEditor  logBox;
+    juce::Label       clientsLabel  { {}, "Clientes:" };
+    juce::ListBox     clientsBox;
+    juce::StringArray clientRows;
 
     bool serverRunning = false;
 
@@ -45,7 +48,6 @@ private:
     void stopServer();
     void log(const juce::String& msg);
     void refreshDeviceList();
-
     void timerCallback() override;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

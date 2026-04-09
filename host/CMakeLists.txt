@@ -31,6 +31,14 @@ target_sources(MonithorHost PRIVATE
     Source/Discovery/BonjourAdvertiser.cpp
     Source/UI/MainComponent.h
     Source/UI/MainComponent.cpp
+    Source/UI/MixerPanel.h
+    Source/UI/MixerPanel.cpp
+    Source/UI/ChannelStripComponent.h
+    Source/UI/ChannelStripComponent.cpp
+    Source/UI/PluginChainComponent.h
+    Source/UI/PluginChainComponent.cpp
+    Source/UI/PluginBrowserWindow.h
+    Source/UI/PluginBrowserWindow.cpp
 )
 
 # ── JUCE modules ──────────────────────────────────────────────────────────────

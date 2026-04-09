@@ -3,6 +3,7 @@
 #include <vector>
 #include <memory>
 #include <string>
+#include <atomic>
 
 // Represents one input channel: a chain of VST/AU plugins + gain/pan.
 class ChannelStrip
@@ -25,6 +26,14 @@ public:
     // Read the processed stereo output (thread-safe after process() returns)
     const juce::AudioBuffer<float>& getProcessedBuffer() const { return processedBuffer; }
 
+    // ── Input gain (applied before plugin chain, called from any thread) ─────
+    void  setInputGain(float g);   // clamped [0.0, 4.0]  (+12 dB max)
+    float getInputGain() const { return inputGain.load(); }
+
+    // Mute (bypasses input gain entirely)
+    void setMuted(bool m)  { muted.store(m); }
+    bool isMuted() const   { return muted.load(); }
+
     // ── Channel metadata ──────────────────────────────────────────────────────
     void        setName(const std::string& name) { channelName = name; }
     std::string getName() const                  { return channelName; }
@@ -37,6 +46,10 @@ private:
     double sampleRate;
     int    blockSize;
     std::string channelName;
+
+    // Input trim (applied before plugin chain)
+    std::atomic<float> inputGain { 1.0f };
+    std::atomic<bool>  muted     { false };
 
     // Plugin chain (owned)
     std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;

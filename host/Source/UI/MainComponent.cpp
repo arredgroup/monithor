@@ -3,43 +3,66 @@
 static constexpr int kWebSocketPort = 8765;
 
 MainComponent::MainComponent()
+    : mixerPanel(audioEngine)
 {
-    setSize(720, 560);
+    setSize(960, 640);
 
-    titleLabel.setText("Monithor Host", juce::dontSendNotification);
-    titleLabel.setFont(juce::Font(24.0f, juce::Font::bold));
+    // ── Title ──────────────────────────────────────────────────────────────────
+    titleLabel.setText("MONITHOR", juce::dontSendNotification);
+    titleLabel.setFont(juce::Font(16.0f, juce::Font::bold));
+    titleLabel.setColour(juce::Label::textColourId, juce::Colour(0xff89dceb));
     addAndMakeVisible(titleLabel);
 
+    // ── Device selector ────────────────────────────────────────────────────────
     addAndMakeVisible(deviceLabel);
     addAndMakeVisible(deviceSelector);
     refreshDeviceList();
 
+    // ── Buttons ────────────────────────────────────────────────────────────────
+    startButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff40a02b));
+    startButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     startButton.onClick = [this] { startServer(); };
+    addAndMakeVisible(startButton);
+
+    stopButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xffd20f39));
+    stopButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     stopButton.onClick  = [this] { stopServer(); };
     stopButton.setEnabled(false);
-    addAndMakeVisible(startButton);
     addAndMakeVisible(stopButton);
 
+    scanButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff45475a));
+    scanButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     scanButton.onClick = [this] {
-        log("Scanning plugins...");
+        log("Escaneando plugins...");
         audioEngine.getPluginHost().scanForPlugins([this](int n) {
             juce::MessageManager::callAsync([this, n] {
-                log("Plugin scan complete. Found: " + juce::String(n));
+                log("Scan completo. " + juce::String(n) + " plugins encontrados.");
             });
         });
     };
     addAndMakeVisible(scanButton);
 
-    statusLabel.setText("Server stopped", juce::dontSendNotification);
+    // ── Status ─────────────────────────────────────────────────────────────────
+    statusLabel.setText("Servidor detenido", juce::dontSendNotification);
     statusLabel.setColour(juce::Label::textColourId, juce::Colours::orange);
+    statusLabel.setFont(juce::Font(11.0f));
     addAndMakeVisible(statusLabel);
 
+    // ── Mixer panel ────────────────────────────────────────────────────────────
+    addAndMakeVisible(mixerPanel);
+
+    // ── Log box ────────────────────────────────────────────────────────────────
     logBox.setMultiLine(true);
     logBox.setReadOnly(true);
     logBox.setScrollbarsShown(true);
-    logBox.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 11.0f, 0));
+    logBox.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 10.5f, 0));
+    logBox.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff181825));
+    logBox.setColour(juce::TextEditor::textColourId,       juce::Colours::white70);
     addAndMakeVisible(logBox);
 
+    // ── Clients list ───────────────────────────────────────────────────────────
+    clientsLabel.setColour(juce::Label::textColourId, juce::Colours::white54);
+    clientsLabel.setFont(juce::Font(11.0f, juce::Font::bold));
     addAndMakeVisible(clientsLabel);
     addAndMakeVisible(clientsBox);
 
@@ -58,12 +81,11 @@ void MainComponent::setupCallbacks()
     WebSocketServer::Callbacks cb;
 
     cb.onClientConnected = [this](const std::string& addr) -> std::shared_ptr<ClientSession> {
-        auto session = audioEngine.addSession(addr, 0); // port TBD: client sends it
+        auto session = audioEngine.addSession(addr, 0);
         juce::MessageManager::callAsync([this, addr] {
-            log("Client connected: " + juce::String(addr));
+            log("Cliente conectado: " + juce::String(addr));
         });
 
-        // Send full state
         auto names = audioEngine.getChannelNames();
         auto state = session->buildFullState(names);
         wsServer.sendFullState(session->getId(), state);
@@ -76,7 +98,7 @@ void MainComponent::setupCallbacks()
         audioEngine.removeSession(clientId);
         rtpServer.syncSessions(audioEngine.getSessions());
         juce::MessageManager::callAsync([this, clientId] {
-            log("Client disconnected: id=" + juce::String(clientId));
+            log("Cliente desconectado: id=" + juce::String(clientId));
         });
     };
 
@@ -118,27 +140,28 @@ void MainComponent::startServer()
 {
     if (serverRunning) return;
 
-    int selectedDevice = deviceSelector.getSelectedItemIndex();
-    juce::String deviceName = deviceSelector.getItemText(selectedDevice);
-
+    juce::String deviceName = deviceSelector.getText();
     if (!audioEngine.openDevice("CoreAudio", deviceName, 48000, 256))
     {
-        log("ERROR: Could not open audio device: " + deviceName);
+        log("ERROR: No se pudo abrir el dispositivo: " + deviceName);
         return;
     }
 
     rtpServer.start();
     bonjour.start(kWebSocketPort);
 
+    // Rebuild mixer panel now that channels are known
+    mixerPanel.rebuild();
+
     serverRunning = true;
     startButton.setEnabled(false);
     stopButton.setEnabled(true);
-    statusLabel.setText("Server running — port " + juce::String(kWebSocketPort),
+    statusLabel.setText("Activo — puerto " + juce::String(kWebSocketPort),
                         juce::dontSendNotification);
-    statusLabel.setColour(juce::Label::textColourId, juce::Colours::lightgreen);
-    log("Server started. WebSocket port: " + juce::String(kWebSocketPort));
-    log("Audio device: " + deviceName + " @ 48kHz / 256 samples");
-    log("Channels: " + juce::String(audioEngine.getNumChannels()));
+    statusLabel.setColour(juce::Label::textColourId, juce::Colour(0xffa6e3a1));
+    log("Servidor iniciado. WebSocket: " + juce::String(kWebSocketPort));
+    log("Dispositivo: " + deviceName + "  Canales: " +
+        juce::String(audioEngine.getNumChannels()));
 }
 
 void MainComponent::stopServer()
@@ -152,14 +175,14 @@ void MainComponent::stopServer()
     serverRunning = false;
     startButton.setEnabled(true);
     stopButton.setEnabled(false);
-    statusLabel.setText("Server stopped", juce::dontSendNotification);
+    statusLabel.setText("Servidor detenido", juce::dontSendNotification);
     statusLabel.setColour(juce::Label::textColourId, juce::Colours::orange);
-    log("Server stopped.");
+    log("Servidor detenido.");
 }
 
 void MainComponent::log(const juce::String& msg)
 {
-    auto now = juce::Time::getCurrentTime().toString(false, true, true, true);
+    auto now = juce::Time::getCurrentTime().toString(false, true, true, false);
     logBox.moveCaretToEnd();
     logBox.insertTextAtCaret("[" + now + "] " + msg + "\n");
 }
@@ -169,25 +192,20 @@ void MainComponent::refreshDeviceList()
     deviceSelector.clear();
     juce::AudioDeviceManager tmp;
     tmp.initialise(32, 0, nullptr, false);
-    if (auto* dev = tmp.getCurrentAudioDevice())
-    {
-        auto names = tmp.getAvailableDeviceTypes();
-        for (auto* t : names)
-        {
-            for (auto& n : t->getDeviceNames(true))
-                deviceSelector.addItem(n, deviceSelector.getNumItems() + 1);
-        }
-    }
-    deviceSelector.setSelectedItemIndex(0);
+    for (auto* t : tmp.getAvailableDeviceTypes())
+        for (auto& n : t->getDeviceNames(true))
+            deviceSelector.addItem(n, deviceSelector.getNumItems() + 1);
+    if (deviceSelector.getNumItems() > 0)
+        deviceSelector.setSelectedItemIndex(0);
 }
 
 void MainComponent::timerCallback()
 {
-    // Refresh client list display
+    // Refresh clients list
     auto sessions = audioEngine.getSessions();
     clientRows.clear();
     for (auto& s : sessions)
-        clientRows.add(juce::String(s->getId()) + ": " +
+        clientRows.add(juce::String(s->getId()) + "  " +
                        juce::String(s->getRemoteAddress()) +
                        "  [" + juce::String(s->getStreamBitrate()) + " kbps]");
     clientsBox.updateContent();
@@ -196,35 +214,41 @@ void MainComponent::timerCallback()
 void MainComponent::paint(juce::Graphics& g)
 {
     g.fillAll(juce::Colour(0xff1e1e2e));
+
+    // Top bar separator
+    g.setColour(juce::Colour(0xff313244));
+    g.drawHorizontalLine(50, 0.0f, (float)getWidth());
+
+    // Bottom bar separator
+    g.drawHorizontalLine(getHeight() - 130, 0.0f, (float)getWidth());
 }
 
 void MainComponent::resized()
 {
-    auto area = getLocalBounds().reduced(12);
+    auto area = getLocalBounds();
 
-    titleLabel.setBounds(area.removeFromTop(36));
-    area.removeFromTop(4);
+    // ── Top bar (50px) ─────────────────────────────────────────────────────────
+    auto topBar = area.removeFromTop(50).reduced(8, 8);
+    titleLabel.setBounds(topBar.removeFromLeft(90));
+    topBar.removeFromLeft(8);
+    deviceLabel.setBounds(topBar.removeFromLeft(48));
+    deviceSelector.setBounds(topBar.removeFromLeft(180));
+    topBar.removeFromLeft(8);
+    startButton.setBounds(topBar.removeFromLeft(58));
+    topBar.removeFromLeft(4);
+    stopButton.setBounds(topBar.removeFromLeft(58));
+    topBar.removeFromLeft(8);
+    scanButton.setBounds(topBar.removeFromLeft(100));
+    topBar.removeFromLeft(8);
+    statusLabel.setBounds(topBar);
 
-    auto deviceRow = area.removeFromTop(28);
-    deviceLabel.setBounds(deviceRow.removeFromLeft(110));
-    deviceSelector.setBounds(deviceRow);
-    area.removeFromTop(6);
-
-    auto buttonRow = area.removeFromTop(32);
-    startButton.setBounds(buttonRow.removeFromLeft(130));
-    buttonRow.removeFromLeft(8);
-    stopButton.setBounds(buttonRow.removeFromLeft(130));
-    buttonRow.removeFromLeft(8);
-    scanButton.setBounds(buttonRow.removeFromLeft(130));
-    area.removeFromTop(6);
-
-    statusLabel.setBounds(area.removeFromTop(24));
-    area.removeFromTop(4);
-
-    auto bottom = area;
-    auto clientsArea = bottom.removeFromRight(200);
-    clientsLabel.setBounds(clientsArea.removeFromTop(20));
+    // ── Bottom bar (130px) ─────────────────────────────────────────────────────
+    auto bottomBar = area.removeFromBottom(130).reduced(8, 4);
+    auto clientsArea = bottomBar.removeFromRight(200);
+    clientsLabel.setBounds(clientsArea.removeFromTop(18));
     clientsBox.setBounds(clientsArea);
+    logBox.setBounds(bottomBar);
 
-    logBox.setBounds(bottom);
+    // ── Mixer panel (remaining area) ───────────────────────────────────────────
+    mixerPanel.setBounds(area);
 }

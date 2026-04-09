@@ -53,9 +53,21 @@ void ChannelStrip::prepare(double newSampleRate, int newBlockSize)
         p->prepareToPlay(newSampleRate, newBlockSize);
 }
 
+void ChannelStrip::setInputGain(float g)
+{
+    inputGain.store(std::clamp(g, 0.0f, 4.0f));
+}
+
 void ChannelStrip::process(const juce::AudioBuffer<float>& inBuffer)
 {
     int numSamples = inBuffer.getNumSamples();
+
+    // Muted: output silence
+    if (muted.load())
+    {
+        processedBuffer.clear();
+        return;
+    }
 
     // Copy mono input → stereo work buffer (duplicate to both channels)
     workBuffer.copyFrom(0, 0, inBuffer, 0, 0, numSamples);
@@ -64,12 +76,13 @@ void ChannelStrip::process(const juce::AudioBuffer<float>& inBuffer)
     else
         workBuffer.copyFrom(1, 0, inBuffer, 0, 0, numSamples);
 
+    // Apply input gain trim before plugin chain
+    workBuffer.applyGain(inputGain.load());
+
     // Process through each plugin in the chain
     juce::MidiBuffer midiBuffer;
     for (auto& plugin : plugins)
-    {
         plugin->processBlock(workBuffer, midiBuffer);
-    }
 
     // Copy result to processedBuffer
     processedBuffer.makeCopyOf(workBuffer);
