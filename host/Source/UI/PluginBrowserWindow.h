@@ -51,7 +51,7 @@ private:
 
     ContentComponent* content;  // owned by DocumentWindow
 
-    juce::Array<const juce::PluginDescription*> filteredPlugins;
+    juce::Array<juce::PluginDescription> filteredPlugins;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PluginBrowserWindow)
 };

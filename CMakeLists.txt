@@ -10,10 +10,8 @@ add_subdirectory(host/JUCE)
 # ── libopus (via Homebrew / system pkg-config) ────────────────────────────────
 # Install with: brew install opus
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(OPUS REQUIRED opus)
-if(OPUS_FOUND)
-    message(STATUS "Found opus: ${OPUS_LIBRARIES} (includes: ${OPUS_INCLUDE_DIRS})")
-endif()
+pkg_check_modules(OPUS REQUIRED IMPORTED_TARGET opus)
+message(STATUS "Found opus: ${OPUS_LINK_LIBRARIES} (includes: ${OPUS_INCLUDE_DIRS})")
 
 # ── nlohmann/json (header-only JSON) ──────────────────────────────────────────
 include(FetchContent)

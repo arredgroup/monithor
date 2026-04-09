@@ -2,19 +2,37 @@
 
 PluginHost::PluginHost()
 {
-    formatManager.addDefaultFormats();
+    // Register formats explicitly (addDefaultFormats() removed in JUCE headless builds)
+#if JUCE_PLUGINHOST_VST3
+    formatManager.addFormat(new juce::VST3PluginFormat());
+#endif
+#if JUCE_PLUGINHOST_AU
+    formatManager.addFormat(new juce::AudioUnitPluginFormat());
+#endif
+#if JUCE_PLUGINHOST_VST
+    formatManager.addFormat(new juce::VSTPluginFormat());
+#endif
 }
 
 PluginHost::~PluginHost() = default;
 
 void PluginHost::scanForPlugins(ScanCompleteCallback callback)
 {
-    juce::PluginDirectoryScanner scanner(pluginList, formatManager,
-                                         getDefaultSearchPaths(),
-                                         true,   // recursive
-                                         juce::File());
-    juce::String pluginName;
-    while (scanner.scanNextFile(true, pluginName)) {}
+    auto paths = getDefaultSearchPaths();
+
+    // PluginDirectoryScanner scans one format at a time in modern JUCE
+    for (int i = 0; i < formatManager.getNumFormats(); ++i)
+    {
+        auto& format = *formatManager.getFormat(i);
+        juce::PluginDirectoryScanner scanner(pluginList,
+                                              format,
+                                              paths,
+                                              true,          // recursive
+                                              juce::File(),  // dead-mans-pedal (unused)
+                                              false);        // async instantiation
+        juce::String pluginBeingScanned;
+        while (scanner.scanNextFile(true, pluginBeingScanned)) {}
+    }
 
     if (callback)
         callback(pluginList.getNumTypes());
@@ -33,10 +51,11 @@ std::unique_ptr<juce::AudioPluginInstance> PluginHost::loadPluginByName(
     double sampleRate, int blockSize,
     juce::String& errorMessage)
 {
-    for (auto* type : pluginList.getTypes())
+    // getTypes() returns Array<PluginDescription> (values, not pointers)
+    for (const auto& type : pluginList.getTypes())
     {
-        if (type->name.containsIgnoreCase(name))
-            return loadPlugin(*type, sampleRate, blockSize, errorMessage);
+        if (type.name.containsIgnoreCase(name))
+            return loadPlugin(type, sampleRate, blockSize, errorMessage);
     }
     errorMessage = "Plugin not found: " + name;
     return nullptr;
@@ -62,7 +81,6 @@ bool PluginHost::loadPluginList(const juce::File& file)
 juce::FileSearchPath PluginHost::getDefaultSearchPaths()
 {
     juce::FileSearchPath paths;
-    // Standard macOS plugin locations
     paths.add(juce::File("/Library/Audio/Plug-Ins/VST3"));
     paths.add(juce::File("/Library/Audio/Plug-Ins/VST"));
     paths.add(juce::File("/Library/Audio/Plug-Ins/Components"));

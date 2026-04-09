@@ -13,12 +13,6 @@ ChannelStrip::~ChannelStrip() = default;
 bool ChannelStrip::addPlugin(std::unique_ptr<juce::AudioPluginInstance> plugin)
 {
     if (!plugin) return false;
-
-    juce::dsp::ProcessSpec spec;
-    spec.sampleRate       = sampleRate;
-    spec.maximumBlockSize = (juce::uint32)blockSize;
-    spec.numChannels      = 2;
-
     plugin->prepareToPlay(sampleRate, blockSize);
     plugins.push_back(std::move(plugin));
     return true;

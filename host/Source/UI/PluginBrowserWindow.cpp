@@ -89,16 +89,16 @@ void PluginBrowserWindow::buildFilteredList()
     juce::String search = content->searchBox.getText().toLowerCase();
     int formatId = content->formatFilter.getSelectedId();
 
-    for (auto* desc : pluginHost.getPluginList().getTypes())
+    for (const auto& desc : pluginHost.getPluginList().getTypes())
     {
         bool matchFormat = (formatId == 1) ||
-                           (formatId == 2 && desc->pluginFormatName == "VST3") ||
-                           (formatId == 3 && desc->pluginFormatName == "AudioUnit") ||
-                           (formatId == 4 && desc->pluginFormatName == "VST");
+                           (formatId == 2 && desc.pluginFormatName == "VST3") ||
+                           (formatId == 3 && desc.pluginFormatName == "AudioUnit") ||
+                           (formatId == 4 && desc.pluginFormatName == "VST");
 
         bool matchSearch = search.isEmpty() ||
-                           desc->name.toLowerCase().contains(search) ||
-                           desc->manufacturerName.toLowerCase().contains(search);
+                           desc.name.toLowerCase().contains(search) ||
+                           desc.manufacturerName.toLowerCase().contains(search);
 
         if (matchFormat && matchSearch)
             filteredPlugins.add(desc);
@@ -121,26 +121,26 @@ void PluginBrowserWindow::paintListBoxItem(int row, juce::Graphics& g,
         g.fillAll(juce::Colour(0xff45475a));
 
     if (row >= filteredPlugins.size()) return;
-    auto* desc = filteredPlugins[row];
+    const auto& desc = filteredPlugins.getReference(row);
 
     // Format badge
-    juce::Colour badgeColor = (desc->pluginFormatName == "VST3") ? juce::Colour(0xff89dceb)
-                            : (desc->pluginFormatName == "AudioUnit") ? juce::Colour(0xffa6e3a1)
+    juce::Colour badgeColor = (desc.pluginFormatName == "VST3") ? juce::Colour(0xff89dceb)
+                            : (desc.pluginFormatName == "AudioUnit") ? juce::Colour(0xffa6e3a1)
                             : juce::Colour(0xfffab387);
     g.setColour(badgeColor.withAlpha(0.2f));
     g.fillRoundedRectangle(4.0f, 3.0f, 38.0f, h - 6.0f, 3.0f);
     g.setColour(badgeColor);
     g.setFont(9.0f);
-    juce::String fmt = (desc->pluginFormatName == "AudioUnit") ? "AU" : desc->pluginFormatName;
+    juce::String fmt = (desc.pluginFormatName == "AudioUnit") ? "AU" : desc.pluginFormatName;
     g.drawText(fmt, 4, 0, 38, h, juce::Justification::centred);
 
     // Name + manufacturer
     g.setColour(juce::Colours::white);
     g.setFont(12.0f);
-    g.drawText(desc->name, 48, 0, w - 100, h, juce::Justification::centredLeft);
+    g.drawText(desc.name, 48, 0, w - 100, h, juce::Justification::centredLeft);
     g.setColour(juce::Colours::white54);
     g.setFont(10.0f);
-    g.drawText(desc->manufacturerName, w - 120, 0, 116, h, juce::Justification::centredRight);
+    g.drawText(desc.manufacturerName, w - 120, 0, 116, h, juce::Justification::centredRight);
 }
 
 void PluginBrowserWindow::listBoxItemDoubleClicked(int, const juce::MouseEvent&)
@@ -153,15 +153,15 @@ void PluginBrowserWindow::loadSelected()
     int sel = content->pluginList.getSelectedRow();
     if (sel < 0 || sel >= filteredPlugins.size()) return;
 
-    auto* desc = filteredPlugins[sel];
-    content->statusLabel.setText("Cargando " + desc->name + "...", juce::dontSendNotification);
+    const auto& desc = filteredPlugins.getReference(sel);
+    content->statusLabel.setText("Cargando " + desc.name + "...", juce::dontSendNotification);
 
     juce::String err;
-    auto plugin = pluginHost.loadPlugin(*desc, sampleRate, blockSize, err);
+    auto plugin = pluginHost.loadPlugin(desc, sampleRate, blockSize, err);
     if (plugin)
     {
         channelStrip.addPlugin(std::move(plugin));
-        content->statusLabel.setText("Cargado: " + desc->name, juce::dontSendNotification);
+        content->statusLabel.setText("Cargado: " + desc.name, juce::dontSendNotification);
     }
     else
     {
