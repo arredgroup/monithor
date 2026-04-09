@@ -1,0 +1,73 @@
+juce_add_gui_app(MonithorHost
+    PRODUCT_NAME            "Monithor Host"
+    BUNDLE_ID               "com.monithor.host"
+    VERSION                 "0.1.0"
+    COMPANY_NAME            "Monithor"
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT    "Monithor needs microphone access to capture audio input channels."
+)
+
+# ── Source files ──────────────────────────────────────────────────────────────
+target_sources(MonithorHost PRIVATE
+    Source/Main.cpp
+    Source/AudioEngine/AudioEngine.h
+    Source/AudioEngine/AudioEngine.cpp
+    Source/AudioEngine/ChannelStrip.h
+    Source/AudioEngine/ChannelStrip.cpp
+    Source/AudioEngine/PluginHost.h
+    Source/AudioEngine/PluginHost.cpp
+    Source/AudioEngine/PersonalMixEngine.h
+    Source/AudioEngine/PersonalMixEngine.cpp
+    Source/Streaming/OpusEncoder.h
+    Source/Streaming/OpusEncoder.cpp
+    Source/Streaming/RTPServer.h
+    Source/Streaming/RTPServer.cpp
+    Source/Streaming/WebSocketServer.h
+    Source/Streaming/WebSocketServer.cpp
+    Source/Protocol/Messages.h
+    Source/Protocol/ClientSession.h
+    Source/Protocol/ClientSession.cpp
+    Source/Discovery/BonjourAdvertiser.h
+    Source/Discovery/BonjourAdvertiser.cpp
+    Source/UI/MainComponent.h
+    Source/UI/MainComponent.cpp
+)
+
+# ── JUCE modules ──────────────────────────────────────────────────────────────
+target_compile_definitions(MonithorHost PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:MonithorHost,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:MonithorHost,JUCE_VERSION>"
+    # Enable VST2 (requires VST2 SDK headers in host/SDKs/VST2)
+    JUCE_PLUGINHOST_VST=1
+    JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_AU=1
+    JUCE_PLUGINHOST_LADSPA=0
+)
+
+target_link_libraries(MonithorHost PRIVATE
+    juce::juce_audio_basics
+    juce::juce_audio_devices
+    juce::juce_audio_formats
+    juce::juce_audio_processors
+    juce::juce_audio_utils
+    juce::juce_core
+    juce::juce_data_structures
+    juce::juce_events
+    juce::juce_graphics
+    juce::juce_gui_basics
+    juce::juce_gui_extra
+    opus
+    nlohmann_json::nlohmann_json
+    # macOS frameworks for Bonjour / dns_sd
+    "-framework CoreAudio"
+    "-framework AudioUnit"
+    "-framework AudioToolbox"
+    "-framework CoreMIDI"
+    "-framework Accelerate"
+)
+
+# VST2 SDK path (optional — user must provide)
+# set(VST2_SDK_PATH "${CMAKE_CURRENT_SOURCE_DIR}/SDKs/VST2")
+# target_include_directories(MonithorHost PRIVATE ${VST2_SDK_PATH})
