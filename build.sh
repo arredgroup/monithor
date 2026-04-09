@@ -71,28 +71,45 @@ cd "$SCRIPT_DIR"
 # ── Check prerequisites ───────────────────────────────────────────────────────
 step "Checking prerequisites"
 
-check_cmd() {
-  if command -v "$1" &>/dev/null; then
-    ok "$1 $(${2:-$1 --version 2>&1 | head -1})"
-  else
-    err "$1 not found. $3"
-    exit 1
-  fi
-}
-
 if $BUILD_HOST; then
-  check_cmd cmake "" "Install via: brew install cmake"
-  check_cmd git  "" "Install Xcode Command Line Tools"
+  for tool in cmake git pkg-config; do
+    if command -v "$tool" &>/dev/null; then
+      ok "$tool"
+    else
+      err "$tool not found. Install via: brew install $tool"
+      exit 1
+    fi
+  done
+
   if ! xcode-select -p &>/dev/null; then
     err "Xcode Command Line Tools not installed. Run: xcode-select --install"
     exit 1
   fi
   ok "Xcode CLT ($(xcode-select -p))"
+
+  # ── Install libopus via Homebrew if not present ───────────────────────────
+  if ! pkg-config --exists opus 2>/dev/null; then
+    if command -v brew &>/dev/null; then
+      info "libopus not found — installing via Homebrew..."
+      brew install opus
+      ok "libopus installed"
+    else
+      err "libopus not found and Homebrew is not available."
+      err "Install Homebrew: https://brew.sh  then run: brew install opus"
+      exit 1
+    fi
+  else
+    ok "libopus $(pkg-config --modversion opus)"
+  fi
 fi
 
 if $BUILD_APP; then
-  check_cmd flutter "flutter --version 2>&1 | head -1" \
-    "Install Flutter SDK: https://flutter.dev/docs/get-started/install"
+  if command -v flutter &>/dev/null; then
+    ok "flutter"
+  else
+    err "flutter not found. Install: https://flutter.dev/docs/get-started/install"
+    exit 1
+  fi
 fi
 
 # ── Git submodules ────────────────────────────────────────────────────────────
@@ -123,20 +140,18 @@ if $BUILD_HOST; then
 
   CPU_COUNT=$(sysctl -n hw.logicalcpu 2>/dev/null || echo 4)
 
-  info "CMake configure (${BUILD_TYPE})..."
+  info "CMake configure (${BUILD_TYPE}, ${CPU_COUNT} cores)..."
   cmake -B build \
         -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \
-        -DCMAKE_OSX_DEPLOYMENT_TARGET="12.0" \
-        2>&1 | grep -E "^(--|\[|CMake|Error|error)" || true
+        -DCMAKE_OSX_DEPLOYMENT_TARGET="12.0"
 
-  info "Compiling with ${CPU_COUNT} threads..."
+  info "Compiling..."
   cmake --build build \
         --target MonithorHost \
-        --config "${BUILD_TYPE}" \
-        -j "${CPU_COUNT}"
+        -- -j"${CPU_COUNT}"
 
-  # Locate the built app
-  APP_PATH=$(find build -name "Monithor Host.app" -maxdepth 5 2>/dev/null | head -1)
+  # Locate the built app bundle
+  APP_PATH=$(find build -name "Monithor Host.app" -maxdepth 6 2>/dev/null | head -1)
   if [ -n "$APP_PATH" ]; then
     ok "Host built: ${APP_PATH}"
   else
@@ -155,20 +170,26 @@ if $BUILD_APP; then
 
   if $BUILD_IOS; then
     info "Building iOS (no codesign)..."
-    flutter build ios --no-codesign \
-      $([ "$BUILD_TYPE" = "Debug" ] && echo "--debug" || echo "--release")
+    if [ "$BUILD_TYPE" = "Debug" ]; then
+      flutter build ios --no-codesign --debug
+    else
+      flutter build ios --no-codesign --release
+    fi
     ok "iOS build complete: build/ios/iphoneos/Runner.app"
   fi
 
   if $BUILD_ANDROID; then
     info "Building Android APK..."
-    flutter build apk \
-      $([ "$BUILD_TYPE" = "Debug" ] && echo "--debug" || echo "--release")
+    if [ "$BUILD_TYPE" = "Debug" ]; then
+      flutter build apk --debug
+    else
+      flutter build apk --release
+    fi
     ok "Android APK: build/app/outputs/flutter-apk/app-release.apk"
   fi
 
   if ! $BUILD_IOS && ! $BUILD_ANDROID; then
-    ok "Flutter dependencies ready. Run with --ios or --android to compile."
+    ok "Flutter dependencies ready. Use --ios or --android to compile."
   fi
 
   cd "$SCRIPT_DIR"
@@ -178,10 +199,10 @@ fi
 END_TIME=$(date +%s)
 ELAPSED=$((END_TIME - START_TIME))
 MINUTES=$((ELAPSED / 60))
-SECONDS=$((ELAPSED % 60))
+SECS=$((ELAPSED % 60))
 
 echo ""
 echo -e "${GREEN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
-echo -e "${GREEN}${BOLD}  Build completado en ${MINUTES}m ${SECONDS}s${RESET}"
+echo -e "${GREEN}${BOLD}  Build completado en ${MINUTES}m ${SECS}s${RESET}"
 echo -e "${GREEN}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
 echo ""

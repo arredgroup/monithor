@@ -7,19 +7,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # ── JUCE ──────────────────────────────────────────────────────────────────────
 add_subdirectory(host/JUCE)
 
-# ── libopus via FetchContent ───────────────────────────────────────────────────
-include(FetchContent)
-FetchContent_Declare(
-    opus
-    GIT_REPOSITORY https://gitlab.xiph.org/xiph/opus.git
-    GIT_TAG        v1.4
-    GIT_SHALLOW    TRUE
-)
-set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
-set(OPUS_BUILD_TESTING        OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(opus)
+# ── libopus (via Homebrew / system pkg-config) ────────────────────────────────
+# Install with: brew install opus
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(OPUS REQUIRED opus)
+if(OPUS_FOUND)
+    message(STATUS "Found opus: ${OPUS_LIBRARIES} (includes: ${OPUS_INCLUDE_DIRS})")
+endif()
 
 # ── nlohmann/json (header-only JSON) ──────────────────────────────────────────
+include(FetchContent)
 FetchContent_Declare(
     json
     GIT_REPOSITORY https://github.com/nlohmann/json.git

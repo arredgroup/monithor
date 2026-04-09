@@ -54,6 +54,8 @@ target_compile_definitions(MonithorHost PRIVATE
     JUCE_PLUGINHOST_LADSPA=0
 )
 
+target_include_directories(MonithorHost PRIVATE ${OPUS_INCLUDE_DIRS})
+
 target_link_libraries(MonithorHost PRIVATE
     juce::juce_audio_basics
     juce::juce_audio_devices
@@ -66,7 +68,7 @@ target_link_libraries(MonithorHost PRIVATE
     juce::juce_graphics
     juce::juce_gui_basics
     juce::juce_gui_extra
-    opus
+    ${OPUS_LIBRARIES}
     nlohmann_json::nlohmann_json
     # macOS frameworks for Bonjour / dns_sd
     "-framework CoreAudio"
