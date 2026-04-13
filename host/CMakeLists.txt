@@ -1,11 +1,21 @@
 juce_add_gui_app(MonithorHost
     PRODUCT_NAME            "Monithor Host"
     BUNDLE_ID               "com.monithor.host"
-    VERSION                 "0.1.0"
+    VERSION                 "1.0.0"
     COMPANY_NAME            "Monithor"
+    ICON_BIG                "${CMAKE_SOURCE_DIR}/../assets/icons/mac/icon_512.png"
+    ICON_SMALL              "${CMAKE_SOURCE_DIR}/../assets/icons/mac/icon_256.png"
+    HARDENED_RUNTIME_ENABLED TRUE
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT    "Monithor needs microphone access to capture audio input channels."
 )
+
+if(APPLE)
+    set_target_properties(MonithorHost PROPERTIES
+        XCODE_ATTRIBUTE_CODE_SIGN_ENTITLEMENTS
+            "${CMAKE_CURRENT_SOURCE_DIR}/Entitlements.plist"
+    )
+endif()
 
 # ── Source files ──────────────────────────────────────────────────────────────
 target_sources(MonithorHost PRIVATE

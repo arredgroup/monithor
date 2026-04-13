@@ -4,13 +4,15 @@
 #  Usage: ./build.sh [options]
 #
 #  Options:
-#    --host-only    Build only the JUCE host application
-#    --app-only     Build only the Flutter mobile app
-#    --ios          Build Flutter app for iOS (requires Xcode)
-#    --android      Build Flutter app for Android (requires Android SDK)
-#    --clean        Remove previous build artifacts before building
-#    --debug        Build in Debug mode (default: Release)
-#    --help         Show this help message
+#    --host-only       Build only the JUCE host application
+#    --app-only        Build only the Flutter mobile app
+#    --ios             Build Flutter app for iOS (requires Xcode)
+#    --android         Build Flutter app for Android (requires Android SDK)
+#    --clean           Remove previous build artifacts before building
+#    --debug           Build in Debug mode (default: Release)
+#    --dist            Sign the macOS host app (set MONITHOR_SIGNING_ID env var for Developer ID)
+#    --gen-keystore    Generate Android release keystore (requires MONITHOR_KEYSTORE_PASS)
+#    --help            Show this help message
 # ──────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -31,6 +33,8 @@ BUILD_IOS=false
 BUILD_ANDROID=false
 CLEAN=false
 BUILD_TYPE="Release"
+DIST_SIGN=false
+GEN_KEYSTORE=false
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 START_TIME=$(date +%s)
 
@@ -41,9 +45,11 @@ for arg in "$@"; do
     --app-only)   BUILD_HOST=false ;;
     --ios)        BUILD_IOS=true ;;
     --android)    BUILD_ANDROID=true ;;
-    --clean)      CLEAN=true ;;
-    --debug)      BUILD_TYPE="Debug" ;;
-    --release)    BUILD_TYPE="Release" ;;
+    --clean)         CLEAN=true ;;
+    --debug)         BUILD_TYPE="Debug" ;;
+    --release)       BUILD_TYPE="Release" ;;
+    --dist)          DIST_SIGN=true ;;
+    --gen-keystore)  GEN_KEYSTORE=true ;;
     --help|-h)
       grep '^#' "$0" | head -20 | sed 's/^# \{0,2\}//'
       exit 0 ;;
@@ -154,8 +160,40 @@ if $BUILD_HOST; then
   APP_PATH=$(find build -name "Monithor Host.app" -maxdepth 6 2>/dev/null | head -1)
   if [ -n "$APP_PATH" ]; then
     ok "Host built: ${APP_PATH}"
+
+    if $DIST_SIGN; then
+      SIGNING_ID="${MONITHOR_SIGNING_ID:--}"   # default: ad-hoc sign
+      info "Signing ${APP_PATH} with identity: ${SIGNING_ID}..."
+      codesign --force --deep --sign "${SIGNING_ID}" \
+               --entitlements "${SCRIPT_DIR}/host/Entitlements.plist" \
+               "${APP_PATH}"
+      ok "Signed: $(codesign -d --verbose "${APP_PATH}" 2>&1 | head -1)"
+    fi
   else
     ok "Host build complete (binary in build/)"
+  fi
+fi
+
+# ── Generate Android keystore ─────────────────────────────────────────────────
+if $GEN_KEYSTORE; then
+  step "Generating Android release keystore"
+  KEYSTORE_PATH="${MONITHOR_KEYSTORE_PATH:-monithor-release.jks}"
+  KEYSTORE_PASS="${MONITHOR_KEYSTORE_PASS:?Set MONITHOR_KEYSTORE_PASS before running --gen-keystore}"
+  KEY_PASS="${MONITHOR_KEY_PASS:-$KEYSTORE_PASS}"
+
+  if [ -f "$KEYSTORE_PATH" ]; then
+    warn "Keystore already exists at $KEYSTORE_PATH — skipping"
+  else
+    keytool -genkeypair -v \
+      -keystore "$KEYSTORE_PATH" \
+      -alias monithor \
+      -keyalg RSA -keysize 2048 -validity 10000 \
+      -storepass "$KEYSTORE_PASS" \
+      -keypass "$KEY_PASS" \
+      -dname "CN=Monithor, O=Christopher Arredondo, C=ES"
+    ok "Keystore created: $KEYSTORE_PATH"
+    echo ""
+    warn "Keep $KEYSTORE_PATH safe — losing it means you cannot update the app on the Play Store."
   fi
 fi
 
