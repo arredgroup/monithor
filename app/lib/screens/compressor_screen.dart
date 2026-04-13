@@ -29,7 +29,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
 
   void _send() => widget.control.setCompressor(_comp);
 
-  Widget _row(String label, String valueStr, Widget control) {
+  Widget _row(String label, String valueStr, Widget control, {IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -38,7 +38,13 @@ class _CompressorScreenState extends State<CompressorScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: const TextStyle(color: Colors.white, fontSize: 14)),
+              Row(children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 16, color: Colors.white54),
+                  const SizedBox(width: 6),
+                ],
+                Text(label, style: const TextStyle(color: Colors.white, fontSize: 14)),
+              ]),
               Text(valueStr, style: const TextStyle(color: Colors.greenAccent, fontSize: 14,
                   fontWeight: FontWeight.bold)),
             ],
@@ -55,7 +61,11 @@ class _CompressorScreenState extends State<CompressorScreen> {
       backgroundColor: const Color(0xff1e1e2e),
       appBar: AppBar(
         backgroundColor: const Color(0xff181825),
-        title: const Text('Compresor', style: TextStyle(color: Colors.white)),
+        title: const Row(children: [
+          Icon(Icons.compress, color: Colors.white, size: 20),
+          SizedBox(width: 8),
+          Text('Compressor', style: TextStyle(color: Colors.white)),
+        ]),
         actions: [
           Switch(
             value: _comp.enabled,
@@ -65,9 +75,13 @@ class _CompressorScreenState extends State<CompressorScreen> {
               _send();
             },
           ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: Center(child: Text('ON', style: TextStyle(color: Colors.white54))),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Icon(
+              _comp.enabled ? Icons.power : Icons.power_off,
+              color: _comp.enabled ? Colors.greenAccent : Colors.white38,
+              size: 22,
+            ),
           ),
         ],
       ),
@@ -89,6 +103,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
                   onChanged: (v) => setState(() => _comp.threshold = v),
                   onChangeEnd: (_) => _send(),
                 ),
+                icon: Icons.tune,
               ),
               _row(
                 'Ratio',
@@ -102,6 +117,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
                   onChanged: (v) => setState(() => _comp.ratio = v),
                   onChangeEnd: (_) => _send(),
                 ),
+                icon: Icons.compress,
               ),
               _row(
                 'Attack',
@@ -114,6 +130,7 @@ class _CompressorScreenState extends State<CompressorScreen> {
                   onChanged: (v) => setState(() => _comp.attack = v),
                   onChangeEnd: (_) => _send(),
                 ),
+                icon: Icons.timer,
               ),
               _row(
                 'Release',
@@ -126,10 +143,11 @@ class _CompressorScreenState extends State<CompressorScreen> {
                   onChanged: (v) => setState(() => _comp.release = v),
                   onChangeEnd: (_) => _send(),
                 ),
+                icon: Icons.hourglass_bottom,
               ),
               const SizedBox(height: 20),
               const Text(
-                'El compresor actúa sobre tu mix final personal,\nno afecta a otros músicos.',
+                'The compressor acts on your personal final mix\nand does not affect other musicians.',
                 style: TextStyle(color: Colors.white38, fontSize: 12),
                 textAlign: TextAlign.center,
               ),

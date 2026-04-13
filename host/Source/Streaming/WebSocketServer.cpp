@@ -66,6 +66,10 @@ void WebSocketServer::handleConnection(std::unique_ptr<juce::StreamingSocket> so
         clients.push_back({ session->getId(), std::move(sock), session });
     }
 
+    // Socket is now registered — safe to send the initial full state.
+    if (callbacks.onClientReady)
+        callbacks.onClientReady(session);
+
     // Find socket pointer for reading (we moved it)
     juce::StreamingSocket* rawSock = nullptr;
     {
@@ -115,6 +119,20 @@ void WebSocketServer::sendFullState(int clientId, const FullStateMessage& state)
         if (c.clientId == clientId)
         {
             c.socket->write(msg.c_str(), (int)msg.size());
+            break;
+        }
+    }
+}
+
+void WebSocketServer::sendToClient(int clientId, const json& msg)
+{
+    std::string str = msg.dump() + "\n";
+    std::lock_guard<std::mutex> lock(clientsMutex);
+    for (auto& c : clients)
+    {
+        if (c.clientId == clientId)
+        {
+            c.socket->write(str.c_str(), (int)str.size());
             break;
         }
     }

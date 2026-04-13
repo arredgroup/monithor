@@ -4,12 +4,12 @@
 
 PluginBrowserWindow::ContentComponent::ContentComponent()
 {
-    searchBox.setTextToShowWhenEmpty("Buscar plugin...", juce::Colours::white.withAlpha(0.3f));
+    searchBox.setTextToShowWhenEmpty("Search plugins...", juce::Colours::white.withAlpha(0.3f));
     searchBox.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff313244));
     searchBox.setColour(juce::TextEditor::textColourId, juce::Colours::white);
     addAndMakeVisible(searchBox);
 
-    formatFilter.addItem("Todos", 1);
+    formatFilter.addItem("All", 1);
     formatFilter.addItem("VST3",  2);
     formatFilter.addItem("AU",    3);
     formatFilter.addItem("VST",   4);
@@ -23,7 +23,7 @@ PluginBrowserWindow::ContentComponent::ContentComponent()
     loadButton.setColour(juce::TextButton::textColourOffId, juce::Colours::black);
     addAndMakeVisible(loadButton);
 
-    statusLabel.setColour(juce::Label::textColourId, juce::Colours::white54);
+    statusLabel.setColour(juce::Label::textColourId, juce::Colours::white.withAlpha(0.54f));
     statusLabel.setFont(11.0f);
     addAndMakeVisible(statusLabel);
 }
@@ -43,6 +43,19 @@ void PluginBrowserWindow::ContentComponent::resized()
 
     area.removeFromBottom(4);
     pluginList.setBounds(area);
+}
+
+void PluginBrowserWindow::ContentComponent::paintOverChildren(juce::Graphics& g)
+{
+    if (emptyHint.isEmpty()) return;
+
+    auto area = pluginList.getBounds();
+    g.setColour(juce::Colour(0xff1e1e2e));
+    g.fillRect(area);
+
+    g.setColour(juce::Colours::white.withAlpha(0.35f));
+    g.setFont(juce::Font(12.0f));
+    g.drawText(emptyHint, area, juce::Justification::centred, true);
 }
 
 //──────────────────────────────────────────── PluginBrowserWindow ─────────────
@@ -80,7 +93,8 @@ PluginBrowserWindow::PluginBrowserWindow(ChannelStrip& strip, PluginHost& host,
 
 void PluginBrowserWindow::closeButtonPressed()
 {
-    delete this;
+    setVisible(false);
+    juce::MessageManager::callAsync([this] { delete this; });
 }
 
 void PluginBrowserWindow::buildFilteredList()
@@ -105,8 +119,21 @@ void PluginBrowserWindow::buildFilteredList()
     }
 
     content->pluginList.updateContent();
-    content->statusLabel.setText(juce::String(filteredPlugins.size()) + " plugins",
-                                  juce::dontSendNotification);
+    content->pluginList.repaint();
+
+    if (filteredPlugins.isEmpty() && pluginHost.getPluginList().getNumTypes() == 0)
+    {
+        content->emptyHint = "No plugins found\nUse the Plugins button in the toolbar to scan your system";
+        content->statusLabel.setText("No plugins \xe2\x80\x94 scan first",
+                                     juce::dontSendNotification);
+    }
+    else
+    {
+        content->emptyHint.clear();
+        content->statusLabel.setText(juce::String(filteredPlugins.size()) + " plugins",
+                                     juce::dontSendNotification);
+    }
+    content->repaint();
 }
 
 int PluginBrowserWindow::getNumRows()
@@ -138,7 +165,7 @@ void PluginBrowserWindow::paintListBoxItem(int row, juce::Graphics& g,
     g.setColour(juce::Colours::white);
     g.setFont(12.0f);
     g.drawText(desc.name, 48, 0, w - 100, h, juce::Justification::centredLeft);
-    g.setColour(juce::Colours::white54);
+    g.setColour(juce::Colours::white.withAlpha(0.54f));
     g.setFont(10.0f);
     g.drawText(desc.manufacturerName, w - 120, 0, 116, h, juce::Justification::centredRight);
 }
@@ -154,17 +181,42 @@ void PluginBrowserWindow::loadSelected()
     if (sel < 0 || sel >= filteredPlugins.size()) return;
 
     const auto& desc = filteredPlugins.getReference(sel);
-    content->statusLabel.setText("Cargando " + desc.name + "...", juce::dontSendNotification);
+    content->statusLabel.setText("Loading " + desc.name + "...", juce::dontSendNotification);
+    content->loadButton.setEnabled(false);
 
     juce::String err;
-    auto plugin = pluginHost.loadPlugin(desc, sampleRate, blockSize, err);
+    std::unique_ptr<juce::AudioPluginInstance> plugin;
+
+    // Wrap in try/catch: some plugins throw exceptions (or trigger NSAlerts)
+    // during createPluginInstance(). Without this, an uncaught exception leaves
+    // the window unresponsive and the close button stops working.
+    try
+    {
+        plugin = pluginHost.loadPlugin(desc, sampleRate, blockSize, err);
+    }
+    catch (const std::exception& e)
+    {
+        err = juce::String(e.what());
+    }
+    catch (...)
+    {
+        err = "Unknown exception while loading plugin";
+    }
+
     if (plugin)
     {
         channelStrip.addPlugin(std::move(plugin));
-        content->statusLabel.setText("Cargado: " + desc.name, juce::dontSendNotification);
+        // Remove from the AppKit window/view hierarchy synchronously so that
+        // _windowChangedKeyState / _handleDeactivateEvent fire while C++ objects
+        // are still alive.  The C++ deletion is deferred so loadSelected() can
+        // return before 'this' is gone.
+        setVisible(false);
+        juce::MessageManager::callAsync([this] { delete this; });
     }
     else
     {
+        // Keep window open so the user can choose a different plugin or close manually.
+        content->loadButton.setEnabled(true);
         content->statusLabel.setText("Error: " + err, juce::dontSendNotification);
     }
 }

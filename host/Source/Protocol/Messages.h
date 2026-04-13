@@ -65,6 +65,31 @@ struct FullStateMessage
     }
 };
 
+// ── Outbound: periodic RMS level update ──────────────────────────────────────
+
+struct RmsUpdateMessage
+{
+    std::vector<float> levels; // one per channel, linear RMS 0.0–1.0
+
+    json toJson() const
+    {
+        json j;
+        j["type"]   = "RMS_UPDATE";
+        j["levels"] = levels;
+        return j;
+    }
+};
+
+// ── Client mix snapshot (for session save/restore) ───────────────────────────
+
+struct ClientMixSnapshot
+{
+    std::vector<ChannelState> channels;
+    float                     eq[5]       = {};
+    CompressorState           compressor;
+    int                       bitrateKbps = 192;
+};
+
 // ── Inbound commands from mobile clients ──────────────────────────────────────
 
 struct SetChannelVolumeCmd  { int channel; float value; };

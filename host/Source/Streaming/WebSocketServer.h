@@ -16,7 +16,11 @@ public:
     struct Callbacks
     {
         // Called when a new client connects. Returns the ClientSession to bind.
+        // NOTE: sendFullState cannot be called here — the socket is not yet registered.
         std::function<std::shared_ptr<ClientSession>(const std::string& remoteAddr)> onClientConnected;
+        // Called immediately after the client socket is registered.
+        // Safe to call sendFullState() here.
+        std::function<void(std::shared_ptr<ClientSession>)> onClientReady;
         // Called when a client disconnects.
         std::function<void(int clientId)> onClientDisconnected;
         // Called when a command is received and parsed.
@@ -31,6 +35,9 @@ public:
 
     // Send full state snapshot to a specific client
     void sendFullState(int clientId, const FullStateMessage& state);
+
+    // Send any JSON message to a specific client
+    void sendToClient(int clientId, const json& msg);
 
     // Broadcast a JSON message to all clients
     void broadcast(const json& msg);

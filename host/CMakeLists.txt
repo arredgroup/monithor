@@ -39,7 +39,28 @@ target_sources(MonithorHost PRIVATE
     Source/UI/PluginChainComponent.cpp
     Source/UI/PluginBrowserWindow.h
     Source/UI/PluginBrowserWindow.cpp
+    Source/UI/UIColors.h
+    Source/UI/AppIcons.h
+    Source/UI/IconTextButton.h
+    Source/UI/IconTextButton.cpp
+    Source/UI/GhostChannelSlot.h
+    Source/UI/GhostChannelSlot.cpp
+    Source/UI/PluginManagerWindow.h
+    Source/UI/PluginManagerWindow.cpp
+    Source/UI/MonithorLookAndFeel.h
+    Source/UI/MonithorLookAndFeel.cpp
+    Source/Session/SessionManager.h
+    Source/Session/SessionManager.cpp
 )
+
+if(APPLE)
+    target_sources(MonithorHost PRIVATE
+        Source/Native/MacAlertSuppressor.h
+        Source/Native/MacAlertSuppressor.mm
+        Source/Native/MacProcessArgs.h
+        Source/Native/MacProcessArgs.mm
+    )
+endif()
 
 # ── JUCE modules ──────────────────────────────────────────────────────────────
 target_compile_definitions(MonithorHost PRIVATE
@@ -47,12 +68,14 @@ target_compile_definitions(MonithorHost PRIVATE
     JUCE_USE_CURL=0
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:MonithorHost,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:MonithorHost,JUCE_VERSION>"
-    # Enable VST2 (requires VST2 SDK headers in host/SDKs/VST2)
-    JUCE_PLUGINHOST_VST=1
+    # VST2 disabled — requires Steinberg VST2 SDK (not included)
+    JUCE_PLUGINHOST_VST=0
     JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_AU=1
     JUCE_PLUGINHOST_LADSPA=0
 )
+
+target_include_directories(MonithorHost PRIVATE ${OPUS_INCLUDE_DIR})
 
 target_link_libraries(MonithorHost PRIVATE
     juce::juce_audio_basics
@@ -66,7 +89,7 @@ target_link_libraries(MonithorHost PRIVATE
     juce::juce_graphics
     juce::juce_gui_basics
     juce::juce_gui_extra
-    PkgConfig::OPUS
+    ${OPUS_LIBRARY}
     nlohmann_json::nlohmann_json
     # macOS frameworks for Bonjour / dns_sd
     "-framework CoreAudio"

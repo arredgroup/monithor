@@ -148,4 +148,23 @@ void RTPServer::sendRTPPacket(ClientStreamer& streamer,
     streamer.socket.write(session.getRemoteAddress(),
                           session.getStreamPort(),
                           packet.data(), (int)packet.size());
+
+    streamer.packetsSent.fetch_add(1,             std::memory_order_relaxed);
+    streamer.bytesSent  .fetch_add(packet.size(), std::memory_order_relaxed);
+}
+
+std::vector<RTPServer::ClientStats> RTPServer::getAllClientStats() const
+{
+    std::lock_guard<std::mutex> lock(streamersMutex);
+    std::vector<ClientStats> stats;
+    stats.reserve(streamers.size());
+    for (auto& s : streamers)
+    {
+        ClientStats cs;
+        cs.clientId    = s->session->getId();
+        cs.packetsSent = s->packetsSent.load(std::memory_order_relaxed);
+        cs.bytesSent   = s->bytesSent.load(std::memory_order_relaxed);
+        stats.push_back(cs);
+    }
+    return stats;
 }

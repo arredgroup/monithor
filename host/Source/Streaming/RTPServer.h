@@ -22,6 +22,15 @@ public:
     void start();
     void stop();
 
+    // Per-client streaming telemetry snapshot (safe to call from any thread)
+    struct ClientStats
+    {
+        int      clientId;
+        uint64_t packetsSent;
+        uint64_t bytesSent;
+    };
+    std::vector<ClientStats> getAllClientStats() const;
+
     // Called from audio thread: queues a mix buffer for a specific client.
     // sessionIndex matches the index in AudioEngine::getSessions().
     void pushMix(int sessionIndex,
@@ -49,6 +58,10 @@ private:
         uint16_t                       seqNum  = 0;
         uint32_t                       ssrc    = 0;
         uint32_t                       rtpTimestamp = 0;
+
+        // Streaming telemetry (written by encoding thread, read by UI thread)
+        std::atomic<uint64_t> packetsSent { 0 };
+        std::atomic<uint64_t> bytesSent   { 0 };
     };
 
     static constexpr int kRTPHeaderSize = 12;
@@ -58,7 +71,7 @@ private:
                        const uint8_t* opusData, int opusBytes);
 
     std::vector<std::unique_ptr<ClientStreamer>> streamers;
-    std::mutex                                   streamersMutex;
+    mutable std::mutex                           streamersMutex;
 
     std::queue<MixJob>      jobQueue;
     std::mutex              queueMutex;

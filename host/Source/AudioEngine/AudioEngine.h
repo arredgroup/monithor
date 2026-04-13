@@ -4,10 +4,12 @@
 #include "PluginHost.h"
 #include "PersonalMixEngine.h"
 #include "../Protocol/ClientSession.h"
+#include "../Session/SessionManager.h"
 #include <memory>
 #include <vector>
 #include <mutex>
 #include <functional>
+#include <optional>
 
 // Top-level audio engine: owns the device, channel strips, mix engine,
 // and the list of active client sessions.
@@ -31,8 +33,13 @@ public:
     int  getNumChannels()  const { return (int)channelStrips.size(); }
     int  getSampleRate()   const { return currentSampleRate; }
     int  getBufferSize()   const { return currentBlockSize; }
+    std::string getDeviceName() const { return storedDeviceName; }
 
     ChannelStrip* getChannelStrip(int index);
+
+    // ── Pending client mix (applied to each new session on connect) ───────────
+    void setPendingClientMix(const ClientMixSnapshot& mix) { pendingClientMix = mix; }
+    void clearPendingClientMix()                            { pendingClientMix.reset(); }
 
     // ── Session management (main thread) ──────────────────────────────────────
     std::shared_ptr<ClientSession> addSession(const std::string& remoteAddr, int streamPort);
@@ -72,6 +79,9 @@ private:
 
     int    currentSampleRate = 48000;
     int    currentBlockSize  = 256;
+
+    std::string                           storedDeviceName;
+    std::optional<ClientMixSnapshot>      pendingClientMix;
 
     MixReadyCallback mixReadyCallback;
 

@@ -3,6 +3,8 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../AudioEngine/ChannelStrip.h"
 #include "../AudioEngine/PluginHost.h"
+#include "IconTextButton.h"
+#include "AppIcons.h"
 
 // Modal window for browsing and loading plugins into a ChannelStrip.
 class PluginBrowserWindow : public juce::DocumentWindow,
@@ -37,11 +39,13 @@ private:
         juce::TextEditor    searchBox;
         juce::ComboBox      formatFilter;
         juce::ListBox       pluginList;
-        juce::TextButton    loadButton { "Cargar" };
+        IconTextButton      loadButton { "Load", AppIcons::kPlay };
         juce::Label         statusLabel;
+        juce::String        emptyHint;  // set by owner when list is empty
 
         ContentComponent();
         void resized() override;
+        void paintOverChildren(juce::Graphics&) override;
     };
 
     ChannelStrip& channelStrip;

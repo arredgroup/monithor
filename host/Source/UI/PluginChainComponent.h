@@ -25,11 +25,20 @@ public:
     int getPreferredHeight() const;
 
 private:
+    // DocumentWindow subclass that notifies us when closed
+    struct EditorWindow : public juce::DocumentWindow
+    {
+        std::function<void()> onClose;
+        EditorWindow(const juce::String& name, juce::Colour bg)
+            : juce::DocumentWindow(name, bg, juce::DocumentWindow::closeButton) {}
+        void closeButtonPressed() override { if (onClose) onClose(); }
+    };
+
     ChannelStrip& channelStrip;
     juce::ListBox listBox;
 
     // Plugin editor windows (kept alive)
-    juce::OwnedArray<juce::DocumentWindow> editorWindows;
+    juce::OwnedArray<EditorWindow> editorWindows;
 
     void openPluginEditor(int index);
     void removePlugin(int index);

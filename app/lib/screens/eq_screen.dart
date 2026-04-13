@@ -36,11 +36,16 @@ class _EQScreenState extends State<EQScreen> {
       backgroundColor: const Color(0xff1e1e2e),
       appBar: AppBar(
         backgroundColor: const Color(0xff181825),
-        title: const Text('EQ Gráfico', style: TextStyle(color: Colors.white)),
+        title: const Row(children: [
+          Icon(Icons.equalizer, color: Colors.white, size: 20),
+          SizedBox(width: 8),
+          Text('Graphic EQ', style: TextStyle(color: Colors.white)),
+        ]),
         actions: [
-          TextButton(
+          TextButton.icon(
             onPressed: _resetAll,
-            child: const Text('Reset', style: TextStyle(color: Colors.greenAccent)),
+            icon: const Icon(Icons.refresh, color: Colors.greenAccent, size: 16),
+            label: const Text('Reset', style: TextStyle(color: Colors.greenAccent)),
           ),
         ],
       ),
@@ -129,7 +134,8 @@ class _BandFader extends StatelessWidget {
               color: gainDb.abs() < 0.1 ? Colors.greenAccent : Colors.white12,
               shape: BoxShape.circle,
             ),
-            child: const Center(child: Text('0', style: TextStyle(fontSize: 10, color: Colors.black))),
+            child: Center(child: Icon(Icons.filter_center_focus, size: 14,
+                color: gainDb.abs() < 0.1 ? Colors.black : Colors.black54)),
           ),
         ),
       ],

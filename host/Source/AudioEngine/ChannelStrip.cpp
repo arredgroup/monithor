@@ -20,8 +20,26 @@ bool ChannelStrip::addPlugin(std::unique_ptr<juce::AudioPluginInstance> plugin)
 
 void ChannelStrip::removePlugin(int index)
 {
-    if (index >= 0 && index < (int)plugins.size())
-        plugins.erase(plugins.begin() + index);
+    if (index < 0 || index >= (int)plugins.size()) return;
+
+    // Extract the plugin from the chain synchronously so the audio thread
+    // no longer sees it, but defer the actual destruction to a background thread.
+    //
+    // Why: VST3PluginInstanceHeadless::~VST3PluginInstanceHeadless() calls
+    // MessageManager::callSync() to run cleanup() on the message thread.
+    // When we are already on the message thread (e.g. triggered by a mouse
+    // click), callSync() executes inline — and some plugins (ANA2, etc.) then
+    // call nanosleep() inside cleanup() while waiting for their own background
+    // threads, which themselves need the message thread → deadlock / crash.
+    // Destroying from a background thread lets callSync() dispatch cleanup()
+    // to the message thread through the normal message queue instead.
+    auto plugin = std::move(plugins[index]);
+    plugins.erase(plugins.begin() + index);
+
+    // std::function (used by Thread::launch) requires a copyable callable,
+    // so release to a raw pointer and delete inside the thread.
+    auto* raw = plugin.release();
+    juce::Thread::launch([raw] { delete raw; });
 }
 
 int ChannelStrip::getNumPlugins() const
@@ -34,6 +52,11 @@ juce::AudioPluginInstance* ChannelStrip::getPlugin(int index)
     if (index >= 0 && index < (int)plugins.size())
         return plugins[index].get();
     return nullptr;
+}
+
+void ChannelStrip::clearPlugins()
+{
+    plugins.clear();
 }
 
 void ChannelStrip::prepare(double newSampleRate, int newBlockSize)
@@ -55,6 +78,13 @@ void ChannelStrip::setInputGain(float g)
 void ChannelStrip::process(const juce::AudioBuffer<float>& inBuffer)
 {
     int numSamples = inBuffer.getNumSamples();
+
+    // Disabled: stop all DSP, output silence
+    if (!enabled.load())
+    {
+        processedBuffer.clear();
+        return;
+    }
 
     // Muted: output silence
     if (muted.load())
@@ -80,4 +110,10 @@ void ChannelStrip::process(const juce::AudioBuffer<float>& inBuffer)
 
     // Copy result to processedBuffer
     processedBuffer.makeCopyOf(workBuffer);
+
+    // Update RMS atomics so the UI thread can read them without touching the buffer.
+    int n = processedBuffer.getNumSamples();
+    rmsLeft.store (n > 0 ? processedBuffer.getRMSLevel(0, 0, n) : 0.0f);
+    rmsRight.store(n > 0 && processedBuffer.getNumChannels() > 1
+                       ? processedBuffer.getRMSLevel(1, 0, n) : rmsLeft.load());
 }

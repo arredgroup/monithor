@@ -23,8 +23,12 @@ public:
     // Result is stored in processedBuffer (stereo, sampleRate/blockSize).
     void process(const juce::AudioBuffer<float>& inBuffer);
 
-    // Read the processed stereo output (thread-safe after process() returns)
+    // Processed output — only access from the audio thread.
     const juce::AudioBuffer<float>& getProcessedBuffer() const { return processedBuffer; }
+
+    // RMS levels updated atomically by the audio thread; safe to read from UI thread.
+    float getRMSLeft()  const { return rmsLeft.load();  }
+    float getRMSRight() const { return rmsRight.load(); }
 
     // ── Input gain (applied before plugin chain, called from any thread) ─────
     void  setInputGain(float g);   // clamped [0.0, 4.0]  (+12 dB max)
@@ -34,12 +38,17 @@ public:
     void setMuted(bool m)  { muted.store(m); }
     bool isMuted() const   { return muted.load(); }
 
+    // Enable / disable (disabled channels skip all DSP and output silence)
+    void setEnabled(bool e) { enabled.store(e); }
+    bool isEnabled() const  { return enabled.load(); }
+
     // ── Channel metadata ──────────────────────────────────────────────────────
     void        setName(const std::string& name) { channelName = name; }
     std::string getName() const                  { return channelName; }
     int         getIndex() const                 { return channelIndex; }
 
     void prepare(double newSampleRate, int newBlockSize);
+    void clearPlugins();   // removes all plugins (call only when audio is stopped)
 
 private:
     int    channelIndex;
@@ -50,6 +59,11 @@ private:
     // Input trim (applied before plugin chain)
     std::atomic<float> inputGain { 1.0f };
     std::atomic<bool>  muted     { false };
+    std::atomic<bool>  enabled   { true  };
+
+    // RMS levels written by the audio thread, read by the UI thread
+    std::atomic<float> rmsLeft  { 0.0f };
+    std::atomic<float> rmsRight { 0.0f };
 
     // Plugin chain (owned)
     std::vector<std::unique_ptr<juce::AudioPluginInstance>> plugins;

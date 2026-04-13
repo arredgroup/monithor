@@ -19,6 +19,7 @@ bool AudioEngine::openDevice(const juce::String& deviceTypeName,
     auto err = deviceManager.setAudioDeviceSetup(setup, true);
     if (err.isNotEmpty()) return false;
 
+    storedDeviceName = inputDeviceName.toStdString();
     deviceManager.addAudioCallback(this);
     return true;
 }
@@ -48,6 +49,22 @@ std::shared_ptr<ClientSession> AudioEngine::addSession(const std::string& remote
     auto session = std::make_shared<ClientSession>(id, (int)channelStrips.size());
     session->setRemoteAddress(remoteAddr);
     session->setStreamPort(streamPort);
+
+    if (pendingClientMix.has_value())
+    {
+        const auto& mix = *pendingClientMix;
+        for (const auto& ch : mix.channels)
+        {
+            session->setChannelVolume(ch.id, ch.volume);
+            session->setChannelPan(ch.id, ch.pan);
+            session->setChannelMute(ch.id, ch.muted);
+        }
+        for (int b = 0; b < ClientSession::kNumEQBands; ++b)
+            session->setEQBand(b, mix.eq[b]);
+        session->setCompressor(mix.compressor);
+        session->setStreamBitrate(mix.bitrateKbps);
+    }
+
     sessions.push_back(session);
     return session;
 }

@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "../AudioEngine/AudioEngine.h"
 #include "ChannelStripComponent.h"
+#include "GhostChannelSlot.h"
 
 // Horizontal scrollable container of ChannelStripComponents.
 // Rebuilt whenever the AudioEngine restarts (channel count may change).
@@ -23,7 +24,7 @@ private:
 
     juce::Viewport                              viewport;
     juce::Component                             stripContainer;
-    juce::OwnedArray<ChannelStripComponent>     strips;
+    juce::OwnedArray<juce::Component>            allSlots;
 
     void timerCallback() override;
 
